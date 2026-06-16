@@ -1,0 +1,235 @@
+import React from 'react';
+import { Coffee, Sun, Cake, Moon, Trash2, ChevronRight, Calendar, Flame, Wheat, Beef } from 'lucide-react';
+import useMealStore, { MEAL_TYPES, getBeijingDate } from '../../store/useMealStore';
+import RecipeDetailModal from '../RecipeDetailModal';
+import CalendarSelector from '../CalendarSelector.jsx';
+
+const iconMap = {
+  breakfast: Coffee,
+  lunch: Sun,
+  afternoonTea: Cake,
+  dinner: Moon,
+};
+
+const colorMap = {
+  breakfast: { bg: 'bg-amber-100', text: 'text-amber-600', active: 'bg-amber-500', light: 'bg-amber-50' },
+  lunch: { bg: 'bg-orange-100', text: 'text-orange-600', active: 'bg-orange-500', light: 'bg-orange-50' },
+  afternoonTea: { bg: 'bg-pink-100', text: 'text-pink-600', active: 'bg-pink-500', light: 'bg-pink-50' },
+  dinner: { bg: 'bg-indigo-100', text: 'text-indigo-600', active: 'bg-indigo-500', light: 'bg-indigo-50' },
+};
+
+export default function RecordPage() {
+  const {
+    selectedMealType, setSelectedMealType,
+    removeRecipeFromMeal, setSelectedRecipe,
+    selectedRecipe,
+    getCurrentMealNutrition, selectedDate, setSelectedDate,
+    records, getDayNutrition,
+  } = useMealStore();
+
+  // 获取当前选中日期的数据
+  const currentDayData = records[selectedDate];
+  const currentMeals = currentDayData?.[selectedMealType] || [];
+  const nutrition = getCurrentMealNutrition();
+  const dayNutrition = getDayNutrition(selectedDate);
+
+  const currentMealInfo = MEAL_TYPES.find(m => m.id === selectedMealType);
+  const IconComponent = iconMap[selectedMealType];
+  const colors = colorMap[selectedMealType];
+
+  return (
+    <div className="min-h-screen bg-gray-50 pb-24">
+      {/* 顶部导航 */}
+      <div className="bg-white sticky top-0 z-40 shadow-sm">
+        <div className="max-w-md mx-auto px-4 pt-4 pb-2">
+          <h1 className="text-lg font-bold text-gray-800 mb-1">🥄 我的记录</h1>
+          <p className="text-xs text-gray-400">查看每餐计划和营养追踪</p>
+        </div>
+      </div>
+
+      <div className="max-w-md mx-auto px-4 pt-4 space-y-3">
+
+        {/* ============================================================ */}
+        {/* 可展开/折叠的日历选择器 */}
+        {/* ============================================================ */}
+        <CalendarSelector />
+
+        {/* ============================================================ */}
+        {/* 餐次切换标签 + 营养总览 */}
+        {/* ============================================================ */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 px-4 pt-3 pb-1">
+          {/* 顶部：餐次标签横条 */}
+          <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1 mb-3">
+            {MEAL_TYPES.map((meal) => {
+              const isSelected = selectedMealType === meal.id;
+              const MealIcon = iconMap[meal.id];
+              const dayData = records[selectedDate];
+              const mealCount = dayData?.[meal.id]?.length || 0;
+              const mealColors = colorMap[meal.id];
+              return (
+                <button
+                  key={meal.id}
+                  onClick={() => setSelectedMealType(meal.id)}
+                  className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all active:scale-95 ${
+                    isSelected
+                      ? 'bg-emerald-500 text-white shadow-sm'
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  <MealIcon className="w-3 h-3" />
+                  <span>{meal.name}</span>
+                  {mealCount > 0 && (
+                    <span className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center ${
+                      isSelected ? 'bg-white/30' : 'bg-emerald-500 text-white'
+                    }`}>
+                      {mealCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 营养总览（当前选中日期 + 全天营养） */}
+          <div className="grid grid-cols-4 gap-2 mb-3">
+            {[
+              { icon: Flame, value: dayNutrition.calories, unit: 'kcal', label: '热量', color: 'text-orange-500', bg: 'bg-orange-50' },
+              { icon: Wheat, value: dayNutrition.carbs, unit: 'g', label: '碳水', color: 'text-amber-500', bg: 'bg-amber-50' },
+              { icon: Beef, value: dayNutrition.protein, unit: 'g', label: '蛋白', color: 'text-rose-500', bg: 'bg-rose-50' },
+              { icon: Sun, value: dayNutrition.fat, unit: 'g', label: '脂肪', color: 'text-yellow-500', bg: 'bg-yellow-50' },
+            ].map((item) => (
+              <div key={item.label} className={`${item.bg} rounded-xl p-2 text-center`}>
+                <item.icon size={14} className={`${item.color} mx-auto mb-0.5`} />
+                <div className={`text-sm font-bold ${item.color}`}>{item.value || 0}</div>
+                <div className="text-[10px] text-gray-400">{item.label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* ============================================================ */}
+        {/* 当前选中餐次的食谱列表 */}
+        {/* ============================================================ */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <div className={`w-8 h-8 ${colors.bg} rounded-xl flex items-center justify-center`}>
+                <IconComponent className={`w-4 h-4 ${colors.text}`} />
+              </div>
+              <div>
+                <h2 className="font-semibold text-gray-800 text-sm">
+                  {currentMealInfo?.name}
+                  <span className="text-gray-400 font-normal text-xs ml-1">{currentMealInfo?.time}</span>
+                </h2>
+                <p className="text-[10px] text-gray-400">
+                  {selectedDate === getBeijingDate() ? '今日' : selectedDate}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 text-[11px] text-gray-400">
+              <span className="text-orange-500 font-medium">{nutrition.calories}kcal</span>
+              <span className="text-gray-300">|</span>
+              <span className="text-amber-600">{nutrition.carbs}g碳</span>
+              <span className="text-gray-300">|</span>
+              <span className="text-rose-500">{nutrition.protein}g蛋白</span>
+            </div>
+          </div>
+
+          {/* 食谱列表 */}
+          {currentMeals.length > 0 ? (
+            <div className="space-y-2">
+              {currentMeals.map((recipe, index) => (
+                <div
+                  key={`${recipe.id || recipe.title}-${index}`}
+                  className="group flex gap-3 p-2.5 bg-gray-50 rounded-xl hover:bg-emerald-50 cursor-pointer transition-colors active:bg-emerald-100"
+                  onClick={() => setSelectedRecipe(recipe)}
+                >
+                  <div className="relative w-14 h-14 flex-shrink-0 bg-gradient-to-br from-emerald-100 to-teal-50 rounded-lg flex items-center justify-center">
+                    <span className="text-2xl">🍱</span>
+                    <span className="absolute -top-1 -left-1 bg-emerald-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">
+                      GI {recipe.gi || 35}
+                    </span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-semibold text-gray-800 text-sm leading-tight mb-1">
+                      {recipe.title || recipe.name || recipe.cp_name}
+                    </h4>
+                    <div className="flex flex-wrap gap-1">
+                      <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] rounded-full">
+                        GI {recipe.gi || 35}
+                      </span>
+                      <span className="px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[10px] rounded-full">
+                        碳水{recipe.carbs}g
+                      </span>
+                      <span className="px-1.5 py-0.5 bg-orange-100 text-orange-700 text-[10px] rounded-full">
+                        {recipe.calories}kcal
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-center justify-between">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeRecipeFromMeal(selectedMealType, recipe.id || recipe.title, selectedDate);
+                      }}
+                      className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                    <ChevronRight className="w-4 h-4 text-gray-300" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-10 text-gray-400">
+              <div className={`w-14 h-14 ${colors.light} rounded-full flex items-center justify-center mb-2`}>
+                <IconComponent className={`w-7 h-7 ${colors.text}`} />
+              </div>
+              <p className="text-sm">暂未安排{currentMealInfo?.name}</p>
+              <p className="text-xs mt-1 text-gray-300">去"食材"页添加食谱</p>
+            </div>
+          )}
+        </div>
+
+        {/* ============================================================ */}
+        {/* 当日营养小计（替代原"当日消费"） */}
+        {/* ============================================================ */}
+        <div className="bg-gradient-to-r from-emerald-500 to-teal-500 rounded-2xl shadow-sm p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <Calendar size={14} className="text-white/80" />
+            <span className="text-xs text-white/80 font-medium">
+              {selectedDate === getBeijingDate() ? '今日' : selectedDate} 营养摄入
+            </span>
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {[
+              { icon: Flame, value: dayNutrition.calories, unit: 'kcal', label: '热量' },
+              { icon: Wheat, value: dayNutrition.carbs, unit: 'g', label: '碳水' },
+              { icon: Beef, value: dayNutrition.protein, unit: 'g', label: '蛋白' },
+              { icon: Sun, value: dayNutrition.fat, unit: 'g', label: '脂肪' },
+            ].map((item) => (
+              <div key={item.label} className="text-center">
+                <div className="text-white/60 text-[10px] mb-0.5">{item.label}</div>
+                <div className="text-white font-bold text-base">
+                  {item.value || 0}
+                  <span className="text-white/60 text-xs font-normal ml-0.5">{item.unit}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="h-4" />
+      </div>
+
+      {/* 全局复用：菜谱详情弹窗 */}
+      {selectedRecipe && (
+        <RecipeDetailModal
+          recipe={selectedRecipe}
+          onClose={() => setSelectedRecipe(null)}
+        />
+      )}
+    </div>
+  );
+}
